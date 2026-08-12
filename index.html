@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Civic Incident Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --navy: #0f2742;
+      --blue: #1769aa;
+      --sky: #eaf4fb;
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --text: #182230;
+      --muted: #687386;
+      --line: #e3e8ef;
+      --green: #16794b;
+      --green-bg: #e9f7ef;
+      --amber: #9a6700;
+      --amber-bg: #fff5d6;
+      --red: #b42318;
+      --red-bg: #feeceb;
+      --purple: #6941c6;
+      --purple-bg: #f2edff;
+    }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .topbar {
+      background: var(--navy);
+      color: white;
+      padding: 10px 0;
+      font-size: 0.88rem;
+    }
+    .topbar-inner, .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding-left: 20px;
+      padding-right: 20px;
+    }
+    .topbar-inner {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      align-items: center;
+    }
+    .live {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #43d17d;
+      box-shadow: 0 0 0 3px rgba(67,209,125,.15);
+    }
+    .container { padding-top: 30px; padding-bottom: 46px; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+    .brand {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+    .mark {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--blue);
+      color: white;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1.2rem;
+    }
+    h1 { margin: 0; font-size: clamp(2rem, 4vw, 2.8rem); letter-spacing: -.02em; }
+    .subtitle { margin: 7px 0 0; color: var(--muted); }
+    .updated {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 15px;
+      min-width: 215px;
+      box-shadow: 0 2px 8px rgba(15,39,66,.04);
+    }
+    .updated span { display: block; }
+    .updated-label { color: var(--muted); font-size: .82rem; margin-bottom: 5px; }
+    .updated-value { font-weight: 700; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0,1fr));
+      gap: 15px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 4px 16px rgba(15,39,66,.045);
+    }
+    .kpi { padding: 18px; position: relative; overflow: hidden; }
+    .kpi::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 4px;
+      background: var(--blue);
+    }
+    .kpi.open::before { background: #d97706; }
+    .kpi.resolved::before { background: var(--green); }
+    .kpi.progress::before { background: var(--purple); }
+    .kpi-label { color: var(--muted); font-size: .88rem; }
+    .kpi-value { margin-top: 8px; font-size: 2.1rem; font-weight: 800; }
+    .main-grid {
+      display: grid;
+      grid-template-columns: .9fr 1.4fr;
+      gap: 18px;
+    }
+    .panel { padding: 20px; }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 15px;
+      align-items: flex-start;
+      margin-bottom: 16px;
+    }
+    h2 { margin: 0; font-size: 1.15rem; }
+    .panel-note { margin: 5px 0 0; color: var(--muted); font-size: .85rem; }
+    .chart-wrap { position: relative; height: 350px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .87rem; }
+    th, td { padding: 10px 9px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+    th { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; }
+    tbody tr:hover { background: #fafbfd; }
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: .78rem;
+      font-weight: 700;
+    }
+    .status-open { color: var(--amber); background: var(--amber-bg); }
+    .status-resolved { color: var(--green); background: var(--green-bg); }
+    .status-progress { color: var(--purple); background: var(--purple-bg); }
+    .priority-high { color: var(--red); background: var(--red-bg); }
+    .priority-medium { color: var(--amber); background: var(--amber-bg); }
+    .priority-low { color: var(--green); background: var(--green-bg); }
+    #message { margin-top: 16px; color: var(--muted); min-height: 18px; font-size: .88rem; }
+    #message.error { color: var(--red); background: var(--red-bg); padding: 10px 12px; border-radius: 8px; }
+    footer { color: var(--muted); font-size: .8rem; margin-top: 18px; text-align: center; }
+    @media (max-width: 900px) {
+      header { flex-direction: column; }
+      .kpis { grid-template-columns: repeat(2,1fr); }
+      .main-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+      .kpis { grid-template-columns: 1fr; }
+      .topbar-inner { align-items: flex-start; flex-direction: column; gap: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <span>Civic Incident Reporting</span>
+      <span class="live"><span class="dot"></span>Live dashboard data</span>
+    </div>
+  </div>
+
+  <main class="container">
+    <header>
+      <div class="brand">
+        <div class="mark">CI</div>
+        <div>
+          <h1>Civic Incident Dashboard</h1>
+          <p class="subtitle">Validated community service incident summary</p>
+        </div>
+      </div>
+      <div class="updated">
+        <span class="updated-label">Last updated</span>
+        <span class="updated-value" id="lastUpdated">Loading...</span>
+      </div>
+    </header>
+
+    <section class="kpis">
+      <div class="card kpi">
+        <div class="kpi-label">Total incidents</div>
+        <div class="kpi-value" id="totalIncidents">-</div>
+      </div>
+      <div class="card kpi open">
+        <div class="kpi-label">Open incidents</div>
+        <div class="kpi-value" id="openIncidents">-</div>
+      </div>
+      <div class="card kpi resolved">
+        <div class="kpi-label">Resolved incidents</div>
+        <div class="kpi-value" id="resolvedIncidents">-</div>
+      </div>
+      <div class="card kpi progress">
+        <div class="kpi-label">In progress</div>
+        <div class="kpi-value" id="inProgressIncidents">-</div>
+      </div>
+    </section>
+
+    <section class="main-grid">
+      <article class="card panel">
+        <div class="panel-head">
+          <div>
+            <h2>Incidents by Category</h2>
+            <p class="panel-note">Validated incident counts supplied by the workflow.</p>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="categoryChart"></canvas></div>
+      </article>
+
+      <article class="card panel">
+        <div class="panel-head">
+          <div>
+            <h2>Recent Incidents</h2>
+            <p class="panel-note">Latest approved records for public display.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Incident ID</th><th>Date</th><th>Suburb</th><th>Category</th><th>Status</th><th>Priority</th>
+              </tr>
+            </thead>
+            <tbody id="recentRecords"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <div id="message"></div>
+    <footer>Public dashboard powered by curated Azure Logic Apps output.</footer>
+  </main>
+
+  <script>
+    fetch("./data/dashboard-data.json", { cache: "no-store" })
+      .then(response => {
+        if (!response.ok) throw new Error("Unable to load dashboard-data.json (" + response.status + ")");
+        return response.json();
+      })
+      .then(data => {
+        document.getElementById("totalIncidents").textContent = data.metrics.totalIncidents;
+        document.getElementById("openIncidents").textContent = data.metrics.openIncidents;
+        document.getElementById("resolvedIncidents").textContent = data.metrics.resolvedIncidents;
+        document.getElementById("inProgressIncidents").textContent = data.metrics.inProgressIncidents;
+        document.getElementById("lastUpdated").textContent = new Date(data.lastUpdated).toLocaleString();
+
+        new Chart(document.getElementById("categoryChart"), {
+          type: "bar",
+          data: {
+            labels: data.byCategory.map(x => x.category),
+            datasets: [{
+              label: "Incidents",
+              data: data.byCategory.map(x => x.count),
+              backgroundColor: "#69aee6",
+              borderColor: "#1769aa",
+              borderWidth: 1,
+              borderRadius: 5
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { maxRotation: 45, minRotation: 25 } },
+              y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "#edf0f4" } }
+            }
+          }
+        });
+
+        const tableBody = document.getElementById("recentRecords");
+        data.recentRecords.forEach(record => {
+          const row = document.createElement("tr");
+          row.innerHTML = `
+            <td><strong>${escapeHtml(record.incident_id)}</strong></td>
+            <td>${escapeHtml(record.reported_date)}</td>
+            <td>${escapeHtml(record.suburb)}</td>
+            <td>${escapeHtml(record.category)}</td>
+            <td><span class="badge ${statusClass(record.status)}">${escapeHtml(record.status)}</span></td>
+            <td><span class="badge ${priorityClass(record.priority)}">${escapeHtml(record.priority)}</span></td>
+          `;
+          tableBody.appendChild(row);
+        });
+      })
+      .catch(error => {
+        console.error(error);
+        const message = document.getElementById("message");
+        message.className = "error";
+        message.textContent = error.message;
+      });
+
+    function statusClass(value) {
+      if (value === "Open") return "status-open";
+      if (value === "Resolved") return "status-resolved";
+      return "status-progress";
+    }
+
+    function priorityClass(value) {
+      if (value === "High") return "priority-high";
+      if (value === "Medium") return "priority-medium";
+      return "priority-low";
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+  </script>
+</body>
+</html>
